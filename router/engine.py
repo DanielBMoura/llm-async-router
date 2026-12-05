@@ -1,6 +1,7 @@
 import asyncio
 import random
 from router import models
+from router.models import LLMResponse, BenchmarkItem, calcular_custo
 
 LATENCIA: dict[str, float] = {
     'gemini-2.5-flash': 0.8,
@@ -8,7 +9,7 @@ LATENCIA: dict[str, float] = {
     'claude-sonnet': 2.2
 }
 
-async def chamar_provedor(modelo: str, prompt: str) -> dict[str, str | float | bool]:
+async def chamar_provedor(modelo: str, prompt: str) -> LLMResponse:
     try:
         await asyncio.sleep(LATENCIA[modelo])
         latencia = LATENCIA[modelo]
@@ -20,76 +21,79 @@ async def chamar_provedor(modelo: str, prompt: str) -> dict[str, str | float | b
             else:
                 raise ConnectionError('Erro de conexão')
 
-        return {
-            'modelo': modelo,
-            'sucesso': True,
-            'resposta': f"Resposta do {modelo} para: '{prompt}'",
-            'latencia': latencia
-        }
+        return LLMResponse (
+            modelo=modelo,
+            sucesso=True,
+            resposta=f"Resposta do {modelo} para: '{prompt}'",
+            latencia=latencia
+        )
 
     except KeyError:
         print('Modelo indisponível!')
-        return {
-            'modelo': modelo,
-            'sucesso': False,
-            'resposta': 'Modelo indisponível',
-            'latencia': latencia
-        }
+        return LLMResponse (
+            modelo=modelo,
+            sucesso=False,
+            resposta='Modelo indisponível',
+            latencia=0.0
+        )
 
     except TimeoutError as erro:
         print(erro)
-        return {
-            'modelo': modelo,
-            'sucesso': False,
-            'resposta': 'Demorou para responder',
-            'latencia': latencia
-        }
+        return LLMResponse (
+            modelo=modelo,
+            sucesso=False,
+            resposta='Demorou para responder',
+            latencia=latencia
+        )
 
     except ConnectionError as erro:
         print(erro)
-        return {
-            'modelo': modelo,
-            'sucesso': False,
-            'resposta': 'Erro de conexão',
-            'latencia': latencia
-        }
+        return LLMResponse (
+            modelo=modelo,
+            sucesso=False,
+            resposta='Erro de conexão',
+            latencia=latencia
+        )
 
-async def executar_benchmark(prompt: str) -> list[dict[str, str | float]]:
-    ranking: list[dict[str, str | float]] = []
+async def executar_benchmark(prompt: str) -> list[BenchmarkItem]:
+    ranking: list[BenchmarkItem] = []
     
-    respostas = await asyncio.gather(
+    respostas = await asyncio.gather (
         chamar_provedor('gemini-2.5-flash', prompt),
         chamar_provedor('gpt-4o-mini', prompt),
         chamar_provedor('claude-sonnet', prompt)
     )
 
     for res in respostas:
-        if res['sucesso'] is True:
-            modelo = str(res['modelo'])
-            resposta_texto = str(res['resposta'])
-            latencia = float(res['latencia'])
+        if res.sucesso is True:
+            modelo = res.modelo
+            resposta_texto = res.resposta
+            latencia = res.latencia
 
             custo = models.calcular_custo(modelo, prompt, resposta_texto)
-            ranking.append({
-                'modelo': modelo,
-                'latencia': latencia,
-                'valor': custo,
-            })
 
-    return sorted(ranking, key=lambda x: x['latencia'])
+            ranking.append(
+                BenchmarkItem(
+                    modelo=modelo,
+                    latencia=latencia,
+                    valor=custo
+                )
+            )
 
-async def executar_com_fallback(lista_ordenada: list[str], prompt: str) -> dict[str, str | bool | float]:
+    return sorted(ranking, key=lambda x: x.latencia)
+
+async def executar_com_fallback(lista_ordenada: list[str], prompt: str) -> LLMResponse:
     for modelo in lista_ordenada:
         resposta = await chamar_provedor(modelo, prompt)
 
-        if resposta['sucesso'] is True:
+        if resposta.sucesso is True:
             return resposta
         
-        print(f'Falha no {modelo}: {resposta['resposta']}')
+        print(f'Falha no {modelo}: {resposta.resposta}')
     
-    return {
-        'modelo': 'nenhum',
-        'sucesso': False,
-        'resposta': 'Todos os modelos da lista falharam.',
-        'latencia': 0.0,
-    }
+    return LLMResponse (
+        modelo='nenhum',
+        sucesso=False,
+        resposta='Todos os modelos da lista falharam.',
+        latencia=0.0,
+    )

@@ -7,7 +7,9 @@ authors = [
     { name = "Daniel Borazo de Moura", email = "dborazo.moura@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.4",
+]
 
 [project.scripts]
 llm-async-router = "llm-async-router:main"
