@@ -1,6 +1,7 @@
 import asyncio
 import random
 from app.schemas.llm import LLMResponse, BenchmarkItem
+from collections.abc import AsyncGenerator
 
 LATENCIA: dict[str, float] = {
     'gemini-2.5-flash': 0.8,
@@ -120,3 +121,16 @@ async def executar_com_fallback(lista_ordenada: list[str], prompt: str) -> LLMRe
         resposta = 'Todos os modelos da lista falharam.',
         latencia = 0.0,
     )
+
+async def gerar_stream_resposta(modelo: str, prompt: str) -> AsyncGenerator[str, None]:
+    texto_completo = (
+        f"Resposta em tempo real gerada pelo modelo {modelo} "
+        f"para o seu prompt: '{prompt}'. "
+        "Esse fluxo simula a entrega token por token via Server-Sent Events."
+    )
+
+    for palavra in texto_completo.split():
+        await asyncio.sleep(0.2)
+        yield f'data: {palavra} \n\n'
+
+    yield 'data: [DONE]\n\n'
