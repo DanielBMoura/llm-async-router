@@ -12,5 +12,17 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  api:
+    build: .
+    container_name: llm_router_api
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      API_KEY: minha-chave-secreta-dev-123
+      DATABASE_URL: postgresql+asyncpg://admin:adminpassword@db:5432/llm_router
+    depends_on:
+      - db
+
 volumes:
   postgres_data:
